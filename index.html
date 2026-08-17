@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KarcisPro — Sistem Karcis Digital</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://unpkg.com/html5-qrcode" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--text:#172033;--muted:#718096;--primary:#5b5cf0;--primary2:#7c3aed;--ok:#16a34a;--bad:#dc2626;--warn:#d97706;--line:#e5e7eb}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:var(--bg);color:var(--text)}
+button,input,select{font:inherit}button{border:0;cursor:pointer}
+.hidden{display:none!important}.screen{min-height:100vh}.login{display:grid;place-items:center;padding:22px;background:linear-gradient(135deg,#eef2ff,#f5f3ff)}
+.login-card{width:min(430px,100%);background:white;border-radius:24px;padding:28px;box-shadow:0 20px 60px #27315a22}
+.logo{width:52px;height:52px;border-radius:16px;background:linear-gradient(135deg,var(--primary),var(--primary2));display:grid;place-items:center;color:#fff;font-size:26px}
+h1,h2,h3{margin:0 0 10px}.muted{color:var(--muted)}label{display:block;font-size:13px;font-weight:700;margin:16px 0 7px}
+input,select{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;outline:none;background:#fff}
+input:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px #5b5cf01a}
+.btn{padding:12px 16px;border-radius:12px;font-weight:800}.primary{background:linear-gradient(135deg,var(--primary),var(--primary2));color:#fff}.secondary{background:#eef2ff;color:#4338ca}.danger{background:#fee2e2;color:#991b1b}.success{background:#dcfce7;color:#166534}.full{width:100%}
+.app{display:flex;min-height:100vh}.side{width:245px;background:#111827;color:#fff;padding:20px;position:fixed;inset:0 auto 0 0}.brand{font-weight:900;font-size:20px;display:flex;gap:10px;align-items:center;margin-bottom:28px}.nav button{display:block;width:100%;text-align:left;background:transparent;color:#cbd5e1;padding:13px;border-radius:11px;margin:5px 0}.nav button.active,.nav button:hover{background:#ffffff16;color:#fff}.main{margin-left:245px;width:calc(100% - 245px);padding:22px;max-width:1400px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}.stat b{font-size:28px;display:block;margin-top:8px}.grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;margin-top:16px}.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}.ticket-preview{border:2px dashed #6366f1;border-radius:18px;padding:20px;text-align:center;background:linear-gradient(180deg,#fff,#f5f3ff)}#qr{display:flex;justify-content:center;margin:18px}
+.tablewrap{overflow:auto}.table{width:100%;border-collapse:collapse}.table th,.table td{padding:12px 9px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}.pill{display:inline-block;padding:5px 9px;border-radius:99px;font-size:12px;font-weight:800}.p-ok{background:#dcfce7;color:#166534}.p-bad{background:#fee2e2;color:#991b1b}.p-warn{background:#fef3c7;color:#92400e}
+#reader{width:100%;max-width:480px;margin:auto}.result{padding:16px;border-radius:15px;margin-top:14px}.result.ok{background:#dcfce7;color:#166534}.result.bad{background:#fee2e2;color:#991b1b}.result.warn{background:#fef3c7;color:#92400e}
+.toast{position:fixed;right:18px;bottom:18px;background:#111827;color:#fff;padding:13px 16px;border-radius:12px;z-index:20}
+@media(max-width:850px){.side{width:72px;padding:12px}.brand span,.nav span{display:none}.nav button{text-align:center}.main{margin-left:72px;width:calc(100% - 72px);padding:14px}.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
+@media(max-width:520px){.stats{grid-template-columns:1fr 1fr}.top{align-items:flex-start;flex-direction:column}.row{flex-direction:column}.row>*{width:100%}}
+@media print{body *{visibility:hidden}.print-ticket,.print-ticket *{visibility:visible}.print-ticket{position:absolute;left:0;top:0;width:100%;padding:20px}}
+</style>
+</head>
+<body>
+
+<div id="loginScreen" class="screen login">
+  <div class="login-card">
+    <div class="logo">🎟️</div>
+    <h1 style="margin-top:16px">KarcisPro</h1>
+    <p class="muted">Sistem karcis online & validasi QR</p>
+    <label>Email</label><input id="email" type="email" placeholder="email kamu">
+    <label>Password</label><input id="password" type="password" placeholder="password">
+    <button class="btn primary full" onclick="login()" style="margin-top:18px">Masuk</button>
+    <p id="loginMsg" class="muted" style="margin-top:12px"></p>
+  </div>
+</div>
+
+<div id="app" class="app hidden">
+  <aside class="side">
+    <div class="brand">🎟️ <span>KarcisPro</span></div>
+    <div class="nav">
+      <button id="navDash" class="active" onclick="showPage('dashboard')">🏠 <span>Dashboard</span></button>
+      <button id="navCreate" onclick="showPage('create')">➕ <span>Buat Karcis</span></button>
+      <button id="navTickets" onclick="showPage('tickets')">🎟️ <span>Karcis</span></button>
+      <button id="navScan" onclick="showPage('scan')">📷 <span>Scanner</span></button>
+    </div>
+    <button class="btn danger full" onclick="logout()" style="margin-top:25px">Keluar</button>
+  </aside>
+
+  <main class="main">
+    <div class="top">
+      <div><h2 id="pageTitle">Dashboard</h2><div class="muted" id="userInfo"></div></div>
+      <button class="btn secondary" onclick="loadAll()">↻ Refresh</button>
+    </div>
+
+    <section id="page-dashboard">
+      <div class="stats">
+        <div class="stat">🎟️ Total Karcis<b id="sTotal">0</b></div>
+        <div class="stat">⏳ Belum Digunakan<b id="sUnused">0</b></div>
+        <div class="stat">✅ Sudah Digunakan<b id="sUsed">0</b></div>
+        <div class="stat">💰 Pendapatan<b id="sRevenue">Rp0</b></div>
+      </div>
+      <div class="grid">
+        <div class="card"><h3>Acara Aktif</h3><div id="eventInfo" class="muted">Belum ada acara.</div></div>
+        <div class="card"><h3>Aksi Cepat</h3><div class="row"><button class="btn primary" onclick="showPage('create')">Buat Karcis</button><button class="btn secondary" onclick="showPage('scan')">Scan QR</button></div></div>
+      </div>
+    </section>
+
+    <section id="page-create" class="hidden">
+      <div class="grid">
+        <div class="card">
+          <h3>Pengaturan Acara</h3>
+          <label>Nama Acara</label><input id="eventName" placeholder="Contoh: Pentas Seni 2026">
+          <label>Harga Karcis</label><input id="eventPrice" type="number" min="0" placeholder="10000">
+          <label>Tanggal</label><input id="eventDate" type="date">
+          <label>Lokasi</label><input id="eventLocation" placeholder="Contoh: Aula sekolah">
+          <button class="btn primary full" onclick="saveEvent()" style="margin-top:16px">Simpan / Jadikan Acara Aktif</button>
+          <hr style="border:0;border-top:1px solid var(--line);margin:20px 0">
+          <h3>Buat Karcis</h3>
+          <label>Nama Pembeli</label><input id="buyer" placeholder="Nama pembeli">
+          <button class="btn success full" onclick="createTicket()" style="margin-top:16px">🎟️ Buat Karcis & QR</button>
+        </div>
+        <div class="card"><h3>Preview Karcis</h3><div id="preview" class="ticket-preview"><div class="muted">Karcis akan muncul di sini setelah dibuat.</div></div></div>
+      </div>
+    </section>
+
+    <section id="page-tickets" class="hidden">
+      <div class="card">
+        <div class="row"><input id="search" placeholder="Cari nomor atau nama..." oninput="renderTickets()"><select id="filter" onchange="renderTickets()"><option value="">Semua status</option><option value="belum_digunakan">Belum digunakan</option><option value="sudah_digunakan">Sudah digunakan</option><option value="dibatalkan">Dibatalkan</option></select></div>
+        <div class="tablewrap" style="margin-top:15px"><table class="table"><thead><tr><th>Nomor</th><th>Pembeli</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="ticketRows"></tbody></table></div>
+      </div>
+    </section>
+
+    <section id="page-scan" class="hidden">
+      <div class="card" style="text-align:center"><h3>📷 Scanner QR Karcis</h3><p class="muted">Izinkan kamera ketika browser memintanya.</p><div id="reader"></div><div id="scanResult"></div><button class="btn secondary" onclick="startScanner()" style="margin-top:14px">Mulai Scanner</button></div>
+    </section>
+  </main>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+/* ============================
+   ISI 2 NILAI INI:
+   1. SUPABASE_URL = API URL kamu
+   2. SUPABASE_KEY = Publishable key kamu
+   ============================ */
+const SUPABASE_URL = "https://vccbokwlkplrzcoldhld.supabase.co";
+const SUPABASE_KEY = "sb_publishable_szvCMxRyuadiJ1LMMcZ8VA_PX91t7xQ";
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+let me=null, profile=null, events=[], tickets=[], activeEvent=null, scanner=null;
+
+function rupiah(n){return Number(n||0).toLocaleString("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0})}
+function toast(t){const e=document.getElementById("toast");e.textContent=t;e.classList.remove("hidden");setTimeout(()=>e.classList.add("hidden"),2500)}
+function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]))}
+
+async function login(){
+  const email=document.getElementById("email").value.trim(), password=document.getElementById("password").value;
+  document.getElementById("loginMsg").textContent="Memproses...";
+  const {data,error}=await sb.auth.signInWithPassword({email,password});
+  if(error){document.getElementById("loginMsg").textContent=error.message;return}
+  await initApp(data.user);
+}
+async function initApp(user){
+  me=user;
+  const {data:p,error}=await sb.from("profiles").select("*").eq("id",user.id).single();
+  if(error||!p){toast("Profil belum tersedia.");return}
+  profile=p;
+  document.getElementById("loginScreen").classList.add("hidden");
+  document.getElementById("app").classList.remove("hidden");
+  document.getElementById("userInfo").textContent=`${p.nama||user.email} • ${p.role}`;
+  document.getElementById("navCreate").style.display=p.role==="admin"?"block":"none";
+  await loadAll();
+}
+async function logout(){await sb.auth.signOut();location.reload()}
+
+function showPage(page){
+  ["dashboard","create","tickets","scan"].forEach(x=>document.getElementById("page-"+x).classList.toggle("hidden",x!==page));
+  ["navDash","navCreate","navTickets","navScan"].forEach(x=>document.getElementById(x).classList.remove("active"));
+  document.getElementById("nav"+page.charAt(0).toUpperCase()+page.slice(1)).classList.add("active");
+  document.getElementById("pageTitle").textContent={dashboard:"Dashboard",create:"Buat Karcis",tickets:"Daftar Karcis",scan:"Scanner QR"}[page];
+  if(page==="scan") startScanner();
+}
+
+async function loadAll(){
+  const ev=await sb.from("events").select("*").order("created_at",{ascending:false});
+  events=ev.data||[];activeEvent=events.find(e=>e.aktif)||events[0]||null;
+  const tk=await sb.from("tickets").select("*,events(nama_acara)").order("created_at",{ascending:false});
+  tickets=tk.data||[];
+  updateDashboard();renderTickets();renderEvent();
+}
+function updateDashboard(){
+  const total=tickets.length, used=tickets.filter(t=>t.status==="sudah_digunakan").length, unused=tickets.filter(t=>t.status==="belum_digunakan").length;
+  const revenue=tickets.filter(t=>t.status!=="dibatalkan").reduce((a,t)=>a+Number(t.harga||0),0);
+  sTotal.textContent=total;sUsed.textContent=used;sUnused.textContent=unused;sRevenue.textContent=rupiah(revenue);
+}
+function renderEvent(){
+  if(!activeEvent){eventInfo.textContent="Belum ada acara.";return}
+  eventInfo.innerHTML=`<b>${esc(activeEvent.nama_acara)}</b><br>${esc(activeEvent.lokasi||"")}<br>${activeEvent.tanggal_acara||""} • ${rupiah(activeEvent.harga)}`;
+  eventName.value=activeEvent.nama_acara;eventPrice.value=activeEvent.harga;eventDate.value=activeEvent.tanggal_acara||"";eventLocation.value=activeEvent.lokasi||"";
+}
+async function saveEvent(){
+  if(profile.role!=="admin")return toast("Hanya Admin.");
+  const payload={nama_acara:eventName.value.trim(),harga:Number(eventPrice.value||0),tanggal_acara:eventDate.value||null,lokasi:eventLocation.value.trim(),aktif:true};
+  if(!payload.nama_acara)return toast("Isi nama acara.");
+  if(activeEvent) await sb.from("events").update({...payload,aktif:true}).eq("id",activeEvent.id);
+  else await sb.from("events").insert(payload);
+  await loadAll();toast("Acara berhasil disimpan.");
+}
+async function createTicket(){
+  if(profile.role!=="admin")return toast("Hanya Admin.");
+  if(!activeEvent)return toast("Buat acara aktif dulu.");
+  const buyer=buyer.value.trim();if(!buyer)return toast("Isi nama pembeli.");
+  const next=tickets.length+1;const number="KRC-"+String(next).padStart(5,"0");
+  const token=crypto.randomUUID();
+  const {data,error}=await sb.from("tickets").insert({event_id:activeEvent.id,nomor_karcis:number,nama_pembeli:buyer,harga:activeEvent.harga,qr_token:token}).select().single();
+  if(error){toast(error.message);return}
+  buyer.value="";showTicket(data);await loadAll();toast("Karcis "+number+" berhasil dibuat.");
+}
+function showTicket(t){
+  preview.innerHTML=`<div class="print-ticket"><h2>🎟️ ${esc(activeEvent?.nama_acara||"Karcis")}</h2><hr><p class="muted">Nama Pembeli</p><h2>${esc(t.nama_pembeli)}</h2><div style="font-size:26px;font-weight:900">${t.nomor_karcis}</div><h3>${rupiah(t.harga)}</h3><p>${new Date(t.created_at).toLocaleDateString("id-ID")}</p><div id="qr"></div><span class="pill p-ok">BELUM DIGUNAKAN</span><p class="muted">Tunjukkan QR ini kepada petugas.</p><button class="btn primary" onclick="window.print()">🖨️ Cetak / Simpan PDF</button></div>`;
+  new QRCode(document.getElementById("qr"),{text:t.qr_token,width:170,height:170});
+}
+function renderTickets(){
+  const q=(document.getElementById("search")?.value||"").toLowerCase(), f=document.getElementById("filter")?.value||"";
+  const rows=tickets.filter(t=>(!f||t.status===f)&&((t.nomor_karcis||"").toLowerCase().includes(q)||(t.nama_pembeli||"").toLowerCase().includes(q)));
+  ticketRows.innerHTML=rows.map(t=>`<tr><td><b>${esc(t.nomor_karcis)}</b></td><td>${esc(t.nama_pembeli)}</td><td>${rupiah(t.harga)}</td><td><span class="pill ${t.status==="belum_digunakan"?"p-ok":t.status==="sudah_digunakan"?"p-bad":"p-warn"}">${t.status.replaceAll("_"," ").toUpperCase()}</span></td><td><button class="btn secondary" onclick='showTicket(${JSON.stringify(t)})'>Lihat</button></td></tr>`).join("")||`<tr><td colspan="5" class="muted">Tidak ada data.</td></tr>`;
+}
+async function startScanner(){
+  if(scanner){try{await scanner.stop()}catch(e){}scanner=null}
+  if(typeof Html5Qrcode==="undefined"){scanResult.innerHTML='<div class="result warn">Scanner belum siap. Tunggu sebentar lalu tekan Mulai Scanner.</div>';return}
+  scanner=new Html5Qrcode("reader");
+  try{
+    await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:230}},async text=>{
+      try{await scanner.stop()}catch(e){}
+      await validateQR(text);
+    },()=>{});
+  }catch(e){scanResult.innerHTML='<div class="result bad">Kamera tidak dapat dibuka. Pastikan website memakai HTTPS dan izin kamera diberikan.</div>'}
+}
+async function validateQR(token){
+  scanResult.innerHTML='<div class="result warn">⏳ Memeriksa karcis...</div>';
+  const {data,error}=await sb.rpc("validasi_karcis",{p_qr_token:token});
+  if(error){scanResult.innerHTML=`<div class="result bad">❌ ${esc(error.message)}</div>`;return}
+  const x=data;
+  const cls=x.success?"ok":x.status==="sudah_digunakan"?"bad":"warn";
+  const icon=x.success?"🟢":x.status==="sudah_digunakan"?"🔴":"⚠️";
+  scanResult.innerHTML=`<div class="result ${cls}"><h3>${icon} ${esc(x.message)}</h3><p><b>Nomor:</b> ${esc(x.nomor_karcis||"-")}<br><b>Nama:</b> ${esc(x.nama_pembeli||"-")}<br><b>Acara:</b> ${esc(x.nama_acara||"-")}<br><b>Harga:</b> ${x.harga!=null?rupiah(x.harga):"-"}</p></div>`;
+  await loadAll();
+}
+sb.auth.getSession().then(({data})=>{if(data.session)initApp(data.session.user)});
+</script>
+</body>
+</html>
