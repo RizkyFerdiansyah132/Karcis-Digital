@@ -32,11 +32,34 @@ input:focus,select:focus{border-color:var(--primary);box-shadow:0 0 0 3px #5b5cf
 <div id="loginScreen" class="screen login">
   <div class="login-card">
     <div class="logo">🎟️</div>
+
     <h1 style="margin-top:16px">KarcisPro</h1>
     <p class="muted">Sistem karcis online & validasi QR</p>
-    <label>Email</label><input id="email" type="email" placeholder="email kamu">
-    <label>Password</label><input id="password" type="password" placeholder="password">
-    <button class="btn primary full" onclick="login()" style="margin-top:18px">Masuk</button>
+
+    <label>Email</label>
+    <input id="email" type="email" placeholder="Masukkan email">
+
+    <label>Password</label>
+    <input id="password" type="password" placeholder="Masukkan password">
+
+    <label id="namaLabel" class="hidden">Nama</label>
+    <input id="nama" class="hidden" type="text" placeholder="Masukkan nama">
+
+    <button id="loginButton" class="btn primary full"
+      onclick="login()" style="margin-top:18px">
+      Masuk
+    </button>
+
+    <button id="registerButton" class="btn secondary full"
+      onclick="showRegister()" style="margin-top:10px">
+      Daftar Akun Baru
+    </button>
+
+    <button id="backLoginButton" class="btn secondary full hidden"
+      onclick="showLogin()" style="margin-top:10px">
+      Kembali ke Login
+    </button>
+
     <p id="loginMsg" class="muted" style="margin-top:12px"></p>
   </div>
 </div>
@@ -122,12 +145,113 @@ function toast(t){const e=document.getElementById("toast");e.textContent=t;e.cla
 function esc(s){return String(s??"").replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m]))}
 
 async function login(){
-  const email=document.getElementById("email").value.trim(), password=document.getElementById("password").value;
-  document.getElementById("loginMsg").textContent="Memproses...";
-  const {data,error}=await sb.auth.signInWithPassword({email,password});
-  if(error){document.getElementById("loginMsg").textContent=error.message;return}
+  let registerMode = false;
+
+function showRegister(){
+  registerMode = true;
+
+  document.getElementById("namaLabel").classList.remove("hidden");
+  document.getElementById("nama").classList.remove("hidden");
+
+  document.getElementById("loginButton").textContent = "Daftar";
+  document.getElementById("loginButton").onclick = register;
+
+  document.getElementById("registerButton").classList.add("hidden");
+  document.getElementById("backLoginButton").classList.remove("hidden");
+
+  document.getElementById("loginMsg").textContent =
+    "Buat akun baru menggunakan email dan password kamu.";
+}
+
+function showLogin(){
+  registerMode = false;
+
+  document.getElementById("namaLabel").classList.add("hidden");
+  document.getElementById("nama").classList.add("hidden");
+
+  document.getElementById("loginButton").textContent = "Masuk";
+  document.getElementById("loginButton").onclick = login;
+
+  document.getElementById("registerButton").classList.remove("hidden");
+  document.getElementById("backLoginButton").classList.add("hidden");
+
+  document.getElementById("loginMsg").textContent = "";
+}
+
+async function login(){
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+
+  if(!email || !password){
+    document.getElementById("loginMsg").textContent =
+      "Email dan password wajib diisi.";
+    return;
+  }
+
+  document.getElementById("loginMsg").textContent = "Memproses...";
+
+  const {data,error} = await sb.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if(error){
+    document.getElementById("loginMsg").textContent =
+      error.message;
+    return;
+  }
+
   await initApp(data.user);
 }
+
+async function register(){
+  const email = document.getElementById("email").value.trim();
+  const password = document.getElementById("password").value;
+  const nama = document.getElementById("nama").value.trim();
+
+  if(!nama || !email || !password){
+    document.getElementById("loginMsg").textContent =
+      "Nama, email, dan password wajib diisi.";
+    return;
+  }
+
+  if(password.length < 6){
+    document.getElementById("loginMsg").textContent =
+      "Password minimal 6 karakter.";
+    return;
+  }
+
+  document.getElementById("loginMsg").textContent =
+    "Membuat akun...";
+
+  const {data,error} = await sb.auth.signUp({
+    email: email,
+    password: password,
+    options: {
+      data: {
+        nama: nama
+      }
+    }
+  });
+
+  if(error){
+    document.getElementById("loginMsg").textContent =
+      error.message;
+    return;
+  }
+
+  if(data.session && data.user){
+    document.getElementById("loginMsg").textContent =
+      "Akun berhasil dibuat!";
+
+    await initApp(data.user);
+    return;
+  }
+
+  document.getElementById("loginMsg").textContent =
+    "Akun berhasil dibuat. Silakan cek email untuk verifikasi, lalu login.";
+}
+
 async function initApp(user){
   me=user;
   const {data:p,error}=await sb.from("profiles").select("*").eq("id",user.id).single();
@@ -217,4 +341,4 @@ async function validateQR(token){
 sb.auth.getSession().then(({data})=>{if(data.session)initApp(data.session.user)});
 </script>
 </body>
-</html>
+  </html>
